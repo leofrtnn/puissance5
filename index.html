@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solveur Puissance 5</title>
+<meta name="claude:search" content="Un solveur de Puissance 5 sur une grille de 9 colonnes et 7 lignes. On entre les coups en touchant les colonnes et la page calcule le meilleur coup, en indiquant si une victoire ou une défaite est prouvée. Ressemble à un plateau de Puissance 4 avec des jetons rouges et jaunes.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f3f0fb;--ink:#1d1834;--mut:#5d5680;--card:#fff;--brd:#2d2752;--hole:#1a1633;--red:#e5303f;--yel:#ffc928;--acc:#3b8cff;}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17142a;--ink:#f1eefc;--mut:#a9a3c8;--card:#221e3d}}
+:root[data-theme=dark]{--bg:#17142a;--ink:#f1eefc;--mut:#a9a3c8;--card:#221e3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1{font:800 34px/1.05 "Baloo 2",system-ui,sans-serif;margin:0}
+button,select{font:700 15px Nunito,system-ui,sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:20px 14px 40px}
+.top{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.turn{display:flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:22px;height:22px;border-radius:50%;display:inline-block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.r{background:var(--red)}.y{background:var(--yel)}
+#arrows{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:0 8px;height:26px}
+#arrows span{text-align:center;color:var(--acc);font-size:20px;line-height:26px;font-weight:800}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;background:var(--brd);padding:8px;border-radius:18px;box-shadow:0 10px 30px rgba(20,10,60,.35)}
+.col{display:grid;grid-template-rows:repeat(7,auto);gap:4px;border:0;padding:0;background:none;min-height:0;border-radius:10px}
+.col:hover .h{outline:2px solid rgba(255,255,255,.12)}
+.h{aspect-ratio:1;border-radius:50%;background:var(--hole);box-shadow:inset 0 3px 6px rgba(0,0,0,.5);transition:background .15s}
+.h.r{background:var(--red)}.h.y{background:var(--yel)}
+.h.r,.h.y{box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.h.last{outline:3px solid #fff;outline-offset:-3px}
+.h.w{outline:3px solid #7dffb0;outline-offset:-3px}
+.h.hint{box-shadow:inset 0 0 0 3px var(--acc)}
+.nums{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:4px 8px 0;color:var(--mut);font-size:13px;text-align:center}
+#verdict{margin-top:16px;background:var(--card);border-radius:16px;padding:16px;border-left:6px solid var(--acc)}
+#verdict b.big{display:block;font:800 26px/1.1 "Baloo 2",system-ui,sans-serif;margin-bottom:4px}
+#verdict p{margin:4px 0 0}
+#verdict small{color:var(--mut);font-size:13px}
+.ok{border-left-color:#22b35e!important}.ko{border-left-color:var(--red)!important}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.bar button{background:var(--card);color:var(--ink)}
+.bar button.pri{background:var(--acc);color:#fff}
+.bar select{background:var(--card);color:var(--ink)}
+.bar label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px}
+details{margin-top:18px;color:var(--mut);font-size:14px}
+summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:32px}
+</style>
+<main>
+<div class="top">
+<div><h1>Solveur Puissance 5</h1><p>Grille 9 × 7, il faut aligner 5 jetons. Touche une colonne pour jouer le coup suivant.</p></div>
+<div class="turn">Au tour de <span id="tdot" class="dot r"></span></div>
+</div>
+<div id="arrows"></div>
+<div id="board"></div>
+<div class="nums" id="nums"></div>
+<div id="verdict"><b class="big">…</b></div>
+<div class="bar">
+<button id="undo">Annuler</button>
+<button id="reset">Nouvelle partie</button>
+<label>Qui commence <select id="first"><option value="1">Rouge</option><option value="2">Jaune</option></select></label>
+<label>Réflexion <select id="time"><option value="3000">3 s</option><option value="10000" selected>10 s</option><option value="30000">30 s</option><option value="60000">60 s</option></select></label>
+</div>
+<details><summary>Comment lire le résultat</summary>
+<p><b>Victoire forcée</b> : c'est prouvé. Le calcul a vérifié toutes les réponses possibles de l'adversaire, et ce coup gagne à coup sûr.</p>
+<p><b>Défaite forcée</b> : c'est prouvé aussi. Si l'adversaire joue parfaitement, tu perds ; le coup proposé est celui qui résiste le plus longtemps.</p>
+<p><b>Meilleur coup estimé</b> : aucun gain forcé n'existe dans la profondeur calculée. Le coup est le meilleur selon l'évaluation, mais ce n'est pas une certitude. Plus la partie avance, plus le calcul devient exact. Donne plus de temps de réflexion pour aller plus loin.</p>
+</details>
+</main>
+<script type="text/plain" id="eng">// Puissance 5 engine: 9 columns x 7 rows, 5 in a row (5+ counts).
+var W = 9, H = 7, N = W * H, WIN = 100000, MT = WIN - 1000;
+var b = new Int8Array(N), ht = new Int8Array(W), cnt = 0;
+var ORDER = [4, 3, 5, 2, 6, 1, 7, 0, 8];
+var zl = new Uint32Array(N * 3), zh = new Uint32Array(N * 3), hl = 0, hh = 0;
+(function () { var s = 123456789; function r() { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return s >>> 0; }
+  for (var i = 0; i < N * 3; i++) { zl[i] = r(); zh[i] = r(); } })();
+var TS = 1 << 21, TM = TS - 1;
+var tK = new Uint32Array(TS), tV = new Int32Array(TS), tD = new Int8Array(TS), tF = new Int8Array(TS), tB = new Int8Array(TS);
+var WINS = [];
+(function () { var d = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (var c = 0; c < W; c++) for (var r = 0; r < H; r++) for (var k = 0; k < 4; k++) {
+    var ec = c + 4 * d[k][0], er = r + 4 * d[k][1];
+    if (ec < 0 || ec >= W || er < 0 || er >= H) continue;
+    var w = []; for (var i = 0; i < 5; i++) w.push((c + i * d[k][0]) * H + r + i * d[k][1]); WINS.push(w); } })();
+var WT = [0, 1, 4, 16, 60];
+function play(c, p) { var i = c * H + ht[c]; b[i] = p; ht[c]++; cnt++; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
+function undo(c) { ht[c]--; var i = c * H + ht[c], p = b[i]; b[i] = 0; cnt--; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
+function wins(c, r, p) { // would p win by occupying (c,r)?
+  var d = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (var k = 0; k < 4; k++) { var dc = d[k][0], dr = d[k][1], n = 1, x, y;
+    x = c + dc; y = r + dr; while (x >= 0 && x < W && y >= 0 && y < H && b[x * H + y] === p) { n++; x += dc; y += dr; }
+    x = c - dc; y = r - dr; while (x >= 0 && x < W && y >= 0 && y < H && b[x * H + y] === p) { n++; x -= dc; y -= dr; }
+    if (n >= 5) return true; }
+  return false; }
+function evalPos(p) { var s = 0, q = 3 - p;
+  for (var i = 0; i < WINS.length; i++) { var w = WINS[i], a = 0, o = 0;
+    for (var j = 0; j < 5; j++) { var v = b[w[j]]; if (v === p) a++; else if (v === q) o++; }
+    if (o === 0) s += WT[a]; else if (a === 0) s -= WT[o]; }
+  return s; }
+var nodes = 0, deadline = 0, ABORT = {};
+function search(p, depth, alpha, beta) {
+  if ((++nodes & 4095) === 0 && Date.now() > deadline) throw ABORT;
+  var q = 3 - p, c, i;
+  if (cnt === N) return 0;
+  for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], p)) return WIN - 1; }
+  var forced = -1, nt = 0;
+  for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], q)) { nt++; forced = c; } }
+  if (nt >= 2) return -(WIN - 2);
+  if (cnt === N - 1) return 0; // last cell filled by us, no win -> draw
+  if (depth <= 0) return evalPos(p);
+  var a0 = alpha, slot = (hl & TM), bm = -1;
+  if (tK[slot] === hh && tD[slot] !== 0) {
+    bm = tB[slot];
+    if (tD[slot] - 1 >= depth) { var tv = tV[slot], f = tF[slot];
+      if (f === 0) return tv; if (f === 1 && tv >= beta) return tv; if (f === 2 && tv <= alpha) return tv; } }
+  var mv = [], bad = [];
+  if (forced >= 0) mv.push(forced);
+  else {
+    if (bm >= 0 && ht[bm] < H) mv.push(bm);
+    for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] >= H || c === bm) continue;
+      if (ht[c] + 1 < H && wins(c, ht[c] + 1, q)) bad.push(c); else mv.push(c); }
+    if (bm >= 0 && mv.length && mv[0] === bm && ht[bm] + 1 < H && wins(bm, ht[bm] + 1, q)) { mv.shift(); bad.unshift(bm); }
+    mv = mv.concat(bad); }
+  var best = -WIN * 2, bestc = mv[0];
+  for (i = 0; i < mv.length; i++) { c = mv[i]; play(c, p);
+    var v = -search(q, depth - 1, -beta, -alpha); undo(c);
+    if (v > MT) v--; else if (v < -MT) v++;
+    if (v > best) { best = v; bestc = c; }
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break; }
+  tK[slot] = hh; tV[slot] = best; tD[slot] = depth + 1; tB[slot] = bestc;
+  tF[slot] = best <= a0 ? 2 : best >= beta ? 1 : 0;
+  return best; }
+function analyse(cells, toMove, ms, report) {
+  b.fill(0); ht.fill(0); cnt = 0; hl = 0; hh = 0;
+  for (var c = 0; c < W; c++) for (var r = 0; r < H; r++) { var v = cells[c * H + r]; if (v) { if (r !== ht[c]) throw new Error('bad'); play(c, v); } }
+  deadline = Date.now() + ms; nodes = 0;
+  var empty = N - cnt, res = null, p = toMove;
+  // immediate win
+  for (var i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], p)) { res = { best: c, score: WIN - 1, depth: 1, proven: true, nodes: 0 }; report(res); return res; } }
+  var prev = -1;
+  for (var d = 1; d <= empty; d++) {
+    try {
+      var cols = []; if (prev >= 0) cols.push(prev);
+      for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && c !== prev) cols.push(c); }
+      var alpha = -WIN * 2, beta = WIN * 2, bc = cols[0], bv = -WIN * 2, scores = {};
+      for (i = 0; i < cols.length; i++) { c = cols[i]; play(c, p);
+        var v = wins(c, ht[c] - 1, p) ? WIN : -search(3 - p, d - 1, -beta, -alpha); undo(c);
+        if (v > MT) v--; else if (v < -MT) v++;
+        if (v > bv) { bv = v; bc = c; } if (v > alpha) alpha = v; }
+      prev = bc;
+      res = { best: bc, score: bv, depth: d, proven: Math.abs(bv) > MT || d >= empty, nodes: nodes };
+      report(res);
+      if (res.proven) break;
+    } catch (e) { if (e === ABORT) break; throw e; } }
+  return res; }
+if (typeof module !== 'undefined') module.exports = { analyse: analyse, W: W, H: H, WIN: WIN };
+if (typeof self !== 'undefined' && typeof module === 'undefined') self.onmessage = function (e) {
+  var m = e.data; var r = analyse(m.cells, m.toMove, m.ms, function (x) { self.postMessage(x); });
+  self.postMessage({ done: true, res: r }); };
+</script>
+<script>
+{
+const W=9,H=7,WIN=100000,MT=WIN-1000;
+let cells=new Array(W*H).fill(0),hist=[],first=1,over=null,worker=null,hint=-1;
+const $=id=>document.getElementById(id);
+const board=$('board'),arrows=$('arrows'),verdict=$('verdict');
+board.innerHTML=Array.from({length:W},(_,c)=>`<button class="col" data-c="${c}" aria-label="Colonne ${c+1}">${Array.from({length:H},(_,i)=>`<span class="h" id="h${c}-${H-1-i}"></span>`).join('')}</button>`).join('');
+$('nums').innerHTML=Array.from({length:W},(_,c)=>`<span>${c+1}</span>`).join('');
+arrows.innerHTML=Array.from({length:W},(_,c)=>`<span id="a${c}"></span>`).join('');
+const toMove=()=>hist.length%2===0?first:3-first;
+const height=c=>{let n=0;while(n<H&&cells[c*H+n])n++;return n};
+const name=p=>p===1?'Rouge':'Jaune';
+function winLine(c,r,p){
+  for(const [dc,dr] of [[1,0],[0,1],[1,1],[1,-1]]){
+    let line=[[c,r]];
+    for(const s of [1,-1]){let x=c+dc*s,y=r+dr*s;while(x>=0&&x<W&&y>=0&&y<H&&cells[x*H+y]===p){line.push([x,y]);x+=dc*s;y+=dr*s}}
+    if(line.length>=5)return line;
+  }return null}
+function draw(){
+  for(let c=0;c<W;c++)for(let r=0;r<H;r++){const e=$(`h${c}-${r}`),v=cells[c*H+r];e.className='h'+(v===1?' r':v===2?' y':'')}
+  if(hist.length){const c=hist[hist.length-1];$(`h${c}-${height(c)-1}`).classList.add('last')}
+  if(over&&over.line)over.line.forEach(([c,r])=>$(`h${c}-${r}`).classList.add('w'));
+  for(let c=0;c<W;c++){$('a'+c).textContent=c===hint?'▼':'';if(c===hint&&height(c)<H)$(`h${c}-${height(c)}`).classList.add('hint')}
+  $('tdot').className='dot '+(toMove()===1?'r':'y');
+}
+function setV(cls,big,txt,small){verdict.className=cls;verdict.innerHTML=`<b class="big"></b><p></p><small></small>`;verdict.querySelector('b').textContent=big;verdict.querySelector('p').textContent=txt;verdict.querySelector('small').textContent=small||''}
+function report(x,done){
+  const p=toMove(),col=x.best+1;hint=x.best;
+  if(x.proven&&x.score>MT){const n=Math.ceil((WIN-x.score)/2);setV('ok',`${name(p)} : colonne ${col}`,`Victoire forcée, prouvée : ${name(p)} gagne en ${n} coup${n>1?'s':''} au plus, quoi que fasse l'adversaire.`,`Calcul parfait · profondeur ${x.depth}`)}
+  else if(x.proven&&x.score<-MT){const n=Math.ceil((WIN+x.score)/2);setV('ko',`${name(p)} : colonne ${col}`,`Défaite forcée, prouvée : si l'adversaire joue parfaitement, il gagne en ${n} coup${n>1?'s':''}. Ce coup résiste le plus longtemps.`,`Calcul parfait · profondeur ${x.depth}`)}
+  else if(x.proven){setV('',`${name(p)} : colonne ${col}`,`Match nul prouvé avec un jeu parfait des deux côtés.`,`Calcul parfait · profondeur ${x.depth}`)}
+  else setV('',`${name(p)} : colonne ${col}`,`Aucune victoire forcée trouvée dans les ${x.depth} prochains demi-coups. C'est le meilleur coup estimé, pas une certitude.`,(done?'Calcul terminé':'Calcul en cours…')+` · profondeur ${x.depth} · ${Math.round(x.nodes/1000).toLocaleString('fr-FR')} k positions`);
+  draw()}
+let url=null;
+function analyse(){
+  if(worker){worker.terminate();worker=null}
+  hint=-1;draw();
+  if(over){setV(over.p?'ok':'',over.p?`${name(over.p)} a gagné !`:'Match nul','Lance une nouvelle partie ou annule le dernier coup.');return}
+  setV('','Calcul…','Recherche du meilleur coup.');
+  try{
+    if(!url)url=URL.createObjectURL(new Blob([$('eng').textContent],{type:'text/javascript'}));
+    worker=new Worker(url);
+    worker.onmessage=e=>{if(e.data.done){if(e.data.res)report(e.data.res,true)}else report(e.data,false)};
+    worker.onerror=()=>setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.');
+    worker.postMessage({cells,toMove:toMove(),ms:+$('time').value});
+  }catch(err){setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.')}
+}
+function move(c){
+  if(over)return;const r=height(c);if(r>=H)return;const p=toMove();
+  cells[c*H+r]=p;hist.push(c);
+  const line=winLine(c,r,p);if(line)over={p,line};else if(hist.length===W*H)over={p:0};
+  analyse()}
+board.addEventListener('click',e=>{const b=e.target.closest('.col');if(b)move(+b.dataset.c)});
+$('undo').addEventListener('click',()=>{if(!hist.length)return;const c=hist.pop();cells[c*H+height(c)-1]=0;over=null;analyse()});
+$('reset').addEventListener('click',()=>{cells.fill(0);hist=[];over=null;analyse()});
+$('first').addEventListener('change',e=>{first=+e.target.value;cells.fill(0);hist=[];over=null;analyse()});
+$('time').addEventListener('change',analyse);
+analyse();
+}
+</script>
+</body>
+</html>
