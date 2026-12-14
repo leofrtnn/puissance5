@@ -65,15 +65,16 @@ summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:32px}
 <button id="undo">Annuler</button>
 <button id="reset">Nouvelle partie</button>
 <label>Qui commence <select id="first"><option value="1">Rouge</option><option value="2">Jaune</option></select></label>
-<label>Réflexion <select id="time"><option value="3000">3 s</option><option value="10000" selected>10 s</option><option value="30000">30 s</option><option value="60000">60 s</option></select></label>
 </div>
 <details><summary>Comment lire le résultat</summary>
 <p><b>Victoire forcée</b> : c'est prouvé. Le calcul a vérifié toutes les réponses possibles de l'adversaire, et ce coup gagne à coup sûr.</p>
 <p><b>Défaite forcée</b> : c'est prouvé aussi. Si l'adversaire joue parfaitement, tu perds ; le coup proposé est celui qui résiste le plus longtemps.</p>
-<p><b>Meilleur coup estimé</b> : aucun gain forcé n'existe dans la profondeur calculée. Le coup est le meilleur selon l'évaluation, mais ce n'est pas une certitude. Plus la partie avance, plus le calcul devient exact. Donne plus de temps de réflexion pour aller plus loin.</p>
+<p><b>Meilleur coup estimé</b> : aucun gain forcé n'existe dans la profondeur calculée. Le coup est le meilleur selon l'évaluation, mais ce n'est pas une certitude. Plus la partie avance, plus le calcul devient exact. L'analyse continue toute seule (jusqu'à 45 s) et s'affine pendant que tu regardes ; elle s'arrête dès que le résultat est prouvé.</p>
 </details>
 </main>
-<script type="text/plain" id="eng">// Puissance 5 engine: 9 columns x 7 rows, 5 in a row (5+ counts).
+<script type="text/plain" id="eng">// Moteur Puissance 5 : 9 colonnes x 7 lignes, aligner 5 jetons (5 ou plus).
+// Recherche PVS alpha-beta + approfondissement iteratif, table de transposition,
+// coups killer + historique, evaluation incrementale avec parite des menaces.
 var W = 9, H = 7, N = W * H, WIN = 100000, MT = WIN - 1000;
 var b = new Int8Array(N), ht = new Int8Array(W), cnt = 0;
 var ORDER = [4, 3, 5, 2, 6, 1, 7, 0, 8];
@@ -82,78 +83,108 @@ var zl = new Uint32Array(N * 3), zh = new Uint32Array(N * 3), hl = 0, hh = 0;
   for (var i = 0; i < N * 3; i++) { zl[i] = r(); zh[i] = r(); } })();
 var TS = 1 << 21, TM = TS - 1;
 var tK = new Uint32Array(TS), tV = new Int32Array(TS), tD = new Int8Array(TS), tF = new Int8Array(TS), tB = new Int8Array(TS);
-var WINS = [];
-(function () { var d = [[1, 0], [0, 1], [1, 1], [1, -1]];
+// fenetres de 5 cases
+var WINS = [], CW = [];
+(function () { var d = [[1, 0], [0, 1], [1, 1], [1, -1]], i;
+  for (i = 0; i < N; i++) CW.push([]);
   for (var c = 0; c < W; c++) for (var r = 0; r < H; r++) for (var k = 0; k < 4; k++) {
     var ec = c + 4 * d[k][0], er = r + 4 * d[k][1];
     if (ec < 0 || ec >= W || er < 0 || er >= H) continue;
-    var w = []; for (var i = 0; i < 5; i++) w.push((c + i * d[k][0]) * H + r + i * d[k][1]); WINS.push(w); } })();
-var WT = [0, 1, 4, 16, 60];
-function play(c, p) { var i = c * H + ht[c]; b[i] = p; ht[c]++; cnt++; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
-function undo(c) { ht[c]--; var i = c * H + ht[c], p = b[i]; b[i] = 0; cnt--; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
-function wins(c, r, p) { // would p win by occupying (c,r)?
-  var d = [[1, 0], [0, 1], [1, 1], [1, -1]];
-  for (var k = 0; k < 4; k++) { var dc = d[k][0], dr = d[k][1], n = 1, x, y;
-    x = c + dc; y = r + dr; while (x >= 0 && x < W && y >= 0 && y < H && b[x * H + y] === p) { n++; x += dc; y += dr; }
-    x = c - dc; y = r - dr; while (x >= 0 && x < W && y >= 0 && y < H && b[x * H + y] === p) { n++; x -= dc; y -= dr; }
-    if (n >= 5) return true; }
+    var w = []; for (i = 0; i < 5; i++) w.push((c + i * d[k][0]) * H + r + i * d[k][1]);
+    for (i = 0; i < 5; i++) CW[w[i]].push(WINS.length);
+    WINS.push(w); } })();
+var NW = WINS.length, c1 = new Int8Array(NW), c2 = new Int8Array(NW), sc = 0; // sc : point de vue joueur 1
+var WT = [0, 2, 8, 30, 90];
+function wv(a, o) { return o === 0 ? WT[a] : a === 0 ? -WT[o] : 0; }
+function play(c, p) { var i = c * H + ht[c], L = CW[i], k, w;
+  for (k = 0; k < L.length; k++) { w = L[k]; sc -= wv(c1[w], c2[w]); if (p === 1) c1[w]++; else c2[w]++; sc += wv(c1[w], c2[w]); }
+  b[i] = p; ht[c]++; cnt++; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
+function undo(c) { ht[c]--; var i = c * H + ht[c], p = b[i], L = CW[i], k, w;
+  for (k = 0; k < L.length; k++) { w = L[k]; sc -= wv(c1[w], c2[w]); if (p === 1) c1[w]--; else c2[w]--; sc += wv(c1[w], c2[w]); }
+  b[i] = 0; cnt--; hl ^= zl[i * 3 + p]; hh ^= zh[i * 3 + p]; }
+function wins(c, r, p) {
+  var L = CW[c * H + r], k, w;
+  for (k = 0; k < L.length; k++) { w = L[k]; if ((p === 1 ? c1[w] : c2[w]) === 4) return true; }
   return false; }
-function evalPos(p) { var s = 0, q = 3 - p;
-  for (var i = 0; i < WINS.length; i++) { var w = WINS[i], a = 0, o = 0;
-    for (var j = 0; j < 5; j++) { var v = b[w[j]]; if (v === p) a++; else if (v === q) o++; }
-    if (o === 0) s += WT[a]; else if (a === 0) s -= WT[o]; }
-  return s; }
-var nodes = 0, deadline = 0, ABORT = {};
-function search(p, depth, alpha, beta) {
+var starter = 1; // joueur qui a commence (parite : lignes impaires pour lui)
+function evalPos(p) {
+  var s = sc, w, j, cell, r, mine, t1o = 0, t1e = 0, t2o = 0, t2e = 0;
+  // menaces (4 sur 5 + case vide non jouable tout de suite)
+  for (w = 0; w < NW; w++) {
+    var a = c1[w], o = c2[w]; if (a + o !== 4 || (a !== 4 && o !== 4)) continue;
+    var ww = WINS[w];
+    for (j = 0; j < 5; j++) { cell = ww[j]; if (b[cell] === 0) break; }
+    r = cell % H; if (r === ht[(cell - r) / H]) continue;
+    var odd = (r & 1) === 0; // ligne 1,3,5,7 (numerotee depuis 1)
+    if (a === 4) { if (odd) t1o++; else t1e++; } else { if (odd) t2o++; else t2e++; } }
+  var g1 = starter === 1 ? t1o : t1e, g2 = starter === 2 ? t2o : t2e; // menaces de bonne parite
+  s += 25 * (t1o + t1e - t2o - t2e) + 60 * (g1 > 0 ? 1 : 0) - 60 * (g2 > 0 ? 1 : 0) + 20 * (g1 - g2);
+  return p === 1 ? s : -s; }
+var nodes = 0, deadline = 0, ABORT = {}, killers = new Int8Array(128), hist = new Int32Array(3 * W);
+function search(p, depth, alpha, beta, ply) {
   if ((++nodes & 4095) === 0 && Date.now() > deadline) throw ABORT;
   var q = 3 - p, c, i;
-  if (cnt === N) return 0;
   for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], p)) return WIN - 1; }
   var forced = -1, nt = 0;
   for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], q)) { nt++; forced = c; } }
   if (nt >= 2) return -(WIN - 2);
-  if (cnt === N - 1) return 0; // last cell filled by us, no win -> draw
+  if (cnt >= N - 1) return 0;
+  // borne de distance au mat
+  if (beta > WIN - 3) { beta = WIN - 3; if (alpha >= beta) return beta; }
+  if (forced >= 0) { // coup force : ne consomme pas de profondeur
+    play(forced, p); var fv = -search(q, depth, -beta, -alpha, ply + 1); undo(forced);
+    if (fv > MT) fv--; else if (fv < -MT) fv++; return fv; }
   if (depth <= 0) return evalPos(p);
   var a0 = alpha, slot = (hl & TM), bm = -1;
   if (tK[slot] === hh && tD[slot] !== 0) {
     bm = tB[slot];
     if (tD[slot] - 1 >= depth) { var tv = tV[slot], f = tF[slot];
       if (f === 0) return tv; if (f === 1 && tv >= beta) return tv; if (f === 2 && tv <= alpha) return tv; } }
-  var mv = [], bad = [];
-  if (forced >= 0) mv.push(forced);
-  else {
-    if (bm >= 0 && ht[bm] < H) mv.push(bm);
-    for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] >= H || c === bm) continue;
-      if (ht[c] + 1 < H && wins(c, ht[c] + 1, q)) bad.push(c); else mv.push(c); }
-    if (bm >= 0 && mv.length && mv[0] === bm && ht[bm] + 1 < H && wins(bm, ht[bm] + 1, q)) { mv.shift(); bad.unshift(bm); }
-    mv = mv.concat(bad); }
-  var best = -WIN * 2, bestc = mv[0];
+  // tri des coups
+  var mv = [], key = [], kl = killers[ply] - 1;
+  for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] >= H) continue;
+    var k = hist[p * W + c] - i;
+    if (c === bm) k += 1e9; else if (c === kl) k += 1e8;
+    if (ht[c] + 1 < H && wins(c, ht[c] + 1, q)) k -= 2e9; // donne la case gagnante a l'adversaire
+    else if (ht[c] + 1 < H && wins(c, ht[c] + 1, p)) k -= 1e7; // gache sa propre menace
+    mv.push(c); key.push(k); }
+  for (i = 1; i < mv.length; i++) { var x = mv[i], y = key[i], j = i - 1;
+    while (j >= 0 && key[j] < y) { mv[j + 1] = mv[j]; key[j + 1] = key[j]; j--; } mv[j + 1] = x; key[j + 1] = y; }
+  var best = -WIN * 2, bestc = mv[0], v;
   for (i = 0; i < mv.length; i++) { c = mv[i]; play(c, p);
-    var v = -search(q, depth - 1, -beta, -alpha); undo(c);
+    if (i === 0) v = -search(q, depth - 1, -beta, -alpha, ply + 1);
+    else { v = -search(q, depth - 1, -alpha - 1, -alpha, ply + 1);
+      if (v > alpha && v < beta) v = -search(q, depth - 1, -beta, -alpha, ply + 1); }
+    undo(c);
     if (v > MT) v--; else if (v < -MT) v++;
     if (v > best) { best = v; bestc = c; }
     if (v > alpha) alpha = v;
-    if (alpha >= beta) break; }
+    if (alpha >= beta) { killers[ply] = c + 1; hist[p * W + c] += depth * depth; break; } }
   tK[slot] = hh; tV[slot] = best; tD[slot] = depth + 1; tB[slot] = bestc;
   tF[slot] = best <= a0 ? 2 : best >= beta ? 1 : 0;
   return best; }
 function analyse(cells, toMove, ms, report) {
-  b.fill(0); ht.fill(0); cnt = 0; hl = 0; hh = 0;
-  for (var c = 0; c < W; c++) for (var r = 0; r < H; r++) { var v = cells[c * H + r]; if (v) { if (r !== ht[c]) throw new Error('bad'); play(c, v); } }
+  b.fill(0); ht.fill(0); c1.fill(0); c2.fill(0); cnt = 0; hl = 0; hh = 0; sc = 0; hist.fill(0); killers.fill(0);
+  var c, r, i, n1 = 0, n2 = 0;
+  for (c = 0; c < W; c++) for (r = 0; r < H; r++) { var v = cells[c * H + r]; if (v) { if (r !== ht[c]) throw new Error('grille invalide'); play(c, v); if (v === 1) n1++; else n2++; } }
+  starter = n1 === n2 ? toMove : (n1 > n2 ? 1 : 2);
   deadline = Date.now() + ms; nodes = 0;
-  var empty = N - cnt, res = null, p = toMove;
-  // immediate win
-  for (var i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], p)) { res = { best: c, score: WIN - 1, depth: 1, proven: true, nodes: 0 }; report(res); return res; } }
-  var prev = -1;
+  var empty = N - cnt, res = null, p = toMove, q = 3 - p;
+  for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && wins(c, ht[c], p)) { res = { best: c, score: WIN - 1, depth: 1, proven: true, nodes: 0 }; report(res); return res; } }
+  var prev = -1, scores = new Array(W);
   for (var d = 1; d <= empty; d++) {
     try {
       var cols = []; if (prev >= 0) cols.push(prev);
       for (i = 0; i < W; i++) { c = ORDER[i]; if (ht[c] < H && c !== prev) cols.push(c); }
-      var alpha = -WIN * 2, beta = WIN * 2, bc = cols[0], bv = -WIN * 2, scores = {};
+      var alpha = -WIN * 2, beta = WIN * 2, bc = cols[0], bv = -WIN * 2, sv = new Array(W).fill(null);
       for (i = 0; i < cols.length; i++) { c = cols[i]; play(c, p);
-        var v = wins(c, ht[c] - 1, p) ? WIN : -search(3 - p, d - 1, -beta, -alpha); undo(c);
-        if (v > MT) v--; else if (v < -MT) v++;
-        if (v > bv) { bv = v; bc = c; } if (v > alpha) alpha = v; }
+        var vv;
+        if (i === 0) vv = -search(q, d - 1, -beta, -alpha, 1);
+        else { vv = -search(q, d - 1, -alpha - 1, -alpha, 1); if (vv > alpha) vv = -search(q, d - 1, -beta, -alpha, 1); }
+        undo(c);
+        if (vv > MT) vv--; else if (vv < -MT) vv++;
+        sv[c] = vv;
+        if (vv > bv) { bv = vv; bc = c; } if (vv > alpha) alpha = vv; }
       prev = bc;
       res = { best: bc, score: bv, depth: d, proven: Math.abs(bv) > MT || d >= empty, nodes: nodes };
       report(res);
@@ -196,7 +227,7 @@ function report(x,done){
   if(x.proven&&x.score>MT){const n=Math.ceil((WIN-x.score)/2);setV('ok',`${name(p)} : colonne ${col}`,`Victoire forcée, prouvée : ${name(p)} gagne en ${n} coup${n>1?'s':''} au plus, quoi que fasse l'adversaire.`,`Calcul parfait · profondeur ${x.depth}`)}
   else if(x.proven&&x.score<-MT){const n=Math.ceil((WIN+x.score)/2);setV('ko',`${name(p)} : colonne ${col}`,`Défaite forcée, prouvée : si l'adversaire joue parfaitement, il gagne en ${n} coup${n>1?'s':''}. Ce coup résiste le plus longtemps.`,`Calcul parfait · profondeur ${x.depth}`)}
   else if(x.proven){setV('',`${name(p)} : colonne ${col}`,`Match nul prouvé avec un jeu parfait des deux côtés.`,`Calcul parfait · profondeur ${x.depth}`)}
-  else setV('',`${name(p)} : colonne ${col}`,`Aucune victoire forcée trouvée dans les ${x.depth} prochains demi-coups. C'est le meilleur coup estimé, pas une certitude.`,(done?'Calcul terminé':'Calcul en cours…')+` · profondeur ${x.depth} · ${Math.round(x.nodes/1000).toLocaleString('fr-FR')} k positions`);
+  else setV('',`${name(p)} : colonne ${col}`,`Aucune victoire forcée trouvée dans les ${x.depth} prochains demi-coups. C'est le meilleur coup estimé, pas une certitude.`,(done?'Analyse terminée':'Analyse en cours, le conseil s\'affine…')+` · profondeur ${x.depth} · ${Math.round(x.nodes/1000).toLocaleString('fr-FR')} k positions`);
   draw()}
 let url=null;
 function analyse(){
@@ -209,7 +240,7 @@ function analyse(){
     worker=new Worker(url);
     worker.onmessage=e=>{if(e.data.done){if(e.data.res)report(e.data.res,true)}else report(e.data,false)};
     worker.onerror=()=>setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.');
-    worker.postMessage({cells,toMove:toMove(),ms:+$('time').value});
+    worker.postMessage({cells,toMove:toMove(),ms:45000});
   }catch(err){setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.')}
 }
 function move(c){
@@ -221,7 +252,6 @@ board.addEventListener('click',e=>{const b=e.target.closest('.col');if(b)move(+b
 $('undo').addEventListener('click',()=>{if(!hist.length)return;const c=hist.pop();cells[c*H+height(c)-1]=0;over=null;analyse()});
 $('reset').addEventListener('click',()=>{cells.fill(0);hist=[];over=null;analyse()});
 $('first').addEventListener('change',e=>{first=+e.target.value;cells.fill(0);hist=[];over=null;analyse()});
-$('time').addEventListener('change',analyse);
 analyse();
 }
 </script>
