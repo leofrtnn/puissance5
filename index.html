@@ -4,73 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Solveur Puissance 5</title>
-<meta name="claude:search" content="Un solveur de Puissance 5 sur une grille de 9 colonnes et 7 lignes. On entre les coups en touchant les colonnes et la page calcule le meilleur coup, en indiquant si une victoire ou une défaite est prouvée. Ressemble à un plateau de Puissance 4 avec des jetons rouges et jaunes.">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Un assistant de Puissance 5 sur une grille de 9 colonnes et 7 lignes. On choisit sa couleur et qui commence, puis la page dit quelle colonne jouer à chaque tour et on entre les coups de l'adversaire avec de gros boutons numérotés. Ressemble à un plateau de Puissance 4 sombre avec des jetons rouges et jaunes.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#f3f0fb;--ink:#1d1834;--mut:#5d5680;--card:#fff;--brd:#2d2752;--hole:#1a1633;--red:#e5303f;--yel:#ffc928;--acc:#3b8cff;}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17142a;--ink:#f1eefc;--mut:#a9a3c8;--card:#221e3d}}
-:root[data-theme=dark]{--bg:#17142a;--ink:#f1eefc;--mut:#a9a3c8;--card:#221e3d}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#17142a;--ink:#f4f1ff;--mut:#aaa3cc;--card:#241f42;--brd:#2d2752;--hole:#141128;--red:#ef3b4a;--yel:#ffc928;--grn:#2ecc71;--blue:#3b8cff}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-h1{font:800 34px/1.05 "Baloo 2",system-ui,sans-serif;margin:0}
-button,select{font:700 15px Nunito,system-ui,sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 16px;cursor:pointer}
-button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.big{font-family:"Baloo 2",system-ui,sans-serif;margin:0}
+button{font:800 17px Nunito,system-ui,sans-serif;min-height:48px;border-radius:14px;border:0;padding:0 16px;cursor:pointer;color:var(--ink);background:var(--card)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.3;cursor:default}
+.dot{width:26px;height:26px;border-radius:50%;display:inline-block;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.R{background:var(--red)}.Y{background:var(--yel)}
+.hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-main{max-width:560px;margin:0 auto;padding:20px 14px 40px}
-.top{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.top p{margin:4px 0 0;color:var(--mut);font-size:14px}
-.turn{display:flex;align-items:center;gap:8px;font-weight:700}
-.dot{width:22px;height:22px;border-radius:50%;display:inline-block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
-.r{background:var(--red)}.y{background:var(--yel)}
-#arrows{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:0 8px;height:26px}
-#arrows span{text-align:center;color:var(--acc);font-size:20px;line-height:26px;font-weight:800}
-#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;background:var(--brd);padding:8px;border-radius:18px;box-shadow:0 10px 30px rgba(20,10,60,.35)}
-.col{display:grid;grid-template-rows:repeat(7,auto);gap:4px;border:0;padding:0;background:none;min-height:0;border-radius:10px}
-.col:hover .h{outline:2px solid rgba(255,255,255,.12)}
-.h{aspect-ratio:1;border-radius:50%;background:var(--hole);box-shadow:inset 0 3px 6px rgba(0,0,0,.5);transition:background .15s}
-.h.r{background:var(--red)}.h.y{background:var(--yel)}
-.h.r,.h.y{box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
-.h.last{outline:3px solid #fff;outline-offset:-3px}
-.h.w{outline:3px solid #7dffb0;outline-offset:-3px}
-.h.hint{box-shadow:inset 0 0 0 3px var(--acc)}
-.nums{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:4px 8px 0;color:var(--mut);font-size:13px;text-align:center}
-#verdict{margin-top:16px;background:var(--card);border-radius:16px;padding:16px;border-left:6px solid var(--acc)}
-#verdict b.big{display:block;font:800 26px/1.1 "Baloo 2",system-ui,sans-serif;margin-bottom:4px}
-#verdict p{margin:4px 0 0}
-#verdict small{color:var(--mut);font-size:13px}
-.ok{border-left-color:#22b35e!important}.ko{border-left-color:var(--red)!important}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
-.bar button{background:var(--card);color:var(--ink)}
-.bar button.pri{background:var(--acc);color:#fff}
-.bar select{background:var(--card);color:var(--ink)}
-.bar label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px}
-details{margin-top:18px;color:var(--mut);font-size:14px}
-summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:32px}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:30px;line-height:1.05;font-weight:800}
+.sub{color:var(--mut);margin:4px 0 18px;font-size:15px}
+.q{background:var(--card);border-radius:18px;padding:16px;margin-bottom:14px}
+.q h2{font-size:20px;font-weight:700;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts button{background:#1a1633;border:3px solid transparent;display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px}
+.opts button.on{border-color:var(--blue);background:#1f2a55}
+#go{width:100%;background:var(--blue);color:#fff;min-height:58px;font-size:20px}
 </style>
 <main>
-<div class="top">
-<div><h1>Solveur Puissance 5</h1><p>Grille 9 × 7, il faut aligner 5 jetons. Touche une colonne pour jouer le coup suivant.</p></div>
-<div class="turn">Au tour de <span id="tdot" class="dot r"></span></div>
+<section id="setup">
+<h1>Solveur Puissance 5</h1>
+<p class="sub">Grille 9 × 7, il faut aligner 5 jetons. Réponds à 2 questions et c'est parti.</p>
+<div class="q"><h2>1. Tu joues quelle couleur ?</h2>
+<div class="opts" id="optColor"><button data-v="1"><span class="dot R"></span>Rouge</button><button data-v="2"><span class="dot Y"></span>Jaune</button></div></div>
+<div class="q"><h2>2. Qui joue en premier ?</h2>
+<div class="opts" id="optFirst"><button data-v="me">Moi</button><button data-v="ai">L'adversaire</button></div></div>
+<button id="go" disabled>Commencer la partie</button>
+</section>
+
+<style>
+.vs{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:var(--card);font-weight:800;border:3px solid transparent;flex:1;justify-content:center}
+.who.turn{border-color:var(--ink)}
+.vs b{color:var(--mut);font-size:14px}
+#turnCard{border-radius:20px;padding:16px;margin-bottom:14px;text-align:center}
+#turnCard.me{background:#163d2a;border:3px solid var(--grn)}
+#turnCard.ai{background:#2a2550;border:3px solid var(--mut)}
+#turnCard.end{background:var(--card);border:3px solid var(--blue)}
+.lbl{font-weight:800;font-size:15px;letter-spacing:.02em;color:var(--mut)}
+#tcTitle{font-size:22px;font-weight:800;line-height:1.1;margin:2px 0 6px}
+.colbig{font-size:64px;line-height:1;font-weight:800;margin:4px 0}
+#tcInfo{font-size:15px;margin:6px 0 12px}
+#tcInfo small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+#played{width:100%;background:var(--grn);color:#0b2a18;min-height:58px;font-size:19px}
+.padlbl{font-size:15px;font-weight:700;margin:12px 0 8px}
+#pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+#pad button{padding:0;min-height:54px;font-size:21px;border-radius:12px;background:#1a1633;border:2px solid #3a3466}
+#pad.pR button{border-color:var(--red)}#pad.pY button{border-color:var(--yel)}
+#pad button.sug{background:var(--grn);color:#0b2a18;border-color:var(--grn)}
+</style>
+<section id="game" class="hide">
+<div class="vs"><div class="who" id="whoMe"><span class="dot" id="dMe"></span>Toi</div><b>contre</b><div class="who" id="whoAi"><span class="dot" id="dAi"></span>Adversaire</div></div>
+<div id="turnCard">
+<div class="lbl" id="tcLbl"></div>
+<div id="tcTitle"></div>
+<div class="colbig" id="tcCol"></div>
+<div id="tcInfo"></div>
+<button id="played" class="hide"></button>
+<div class="padlbl" id="padLbl"></div>
+<div id="pad"></div>
 </div>
-<div id="arrows"></div>
+
+<style>
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;background:var(--brd);padding:7px;border-radius:16px}
+.col{display:grid;gap:4px;border-radius:8px;padding:2px 0}
+.col.sug{background:rgba(46,204,113,.25)}
+.h{aspect-ratio:1;border-radius:50%;background:var(--hole);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
+.h.R{background:var(--red)}.h.Y{background:var(--yel)}
+.h.R,.h.Y{box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.h.last{outline:3px solid #fff;outline-offset:-3px}
+.h.w{outline:3px solid var(--grn);outline-offset:-3px}
+.nums{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:4px 7px 0;color:var(--mut);font-size:14px;font-weight:800;text-align:center}
+.foot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#hist{color:var(--mut);font-size:13px;margin-top:10px;text-align:center}
+</style>
 <div id="board"></div>
 <div class="nums" id="nums"></div>
-<div id="verdict"><b class="big">…</b></div>
-<div class="bar">
-<button id="undo">Annuler</button>
-<button id="reset">Nouvelle partie</button>
-<label>Qui commence <select id="first"><option value="1">Rouge</option><option value="2">Jaune</option></select></label>
-</div>
-<details><summary>Comment lire le résultat</summary>
-<p><b>Victoire forcée</b> : c'est prouvé. Le calcul a vérifié toutes les réponses possibles de l'adversaire, et ce coup gagne à coup sûr.</p>
-<p><b>Défaite forcée</b> : c'est prouvé aussi. Si l'adversaire joue parfaitement, tu perds ; le coup proposé est celui qui résiste le plus longtemps.</p>
-<p><b>Meilleur coup estimé</b> : aucun gain forcé n'existe dans la profondeur calculée. Le coup est le meilleur selon l'évaluation, mais ce n'est pas une certitude. Plus la partie avance, plus le calcul devient exact. L'analyse continue toute seule (jusqu'à 45 s) et s'affine pendant que tu regardes ; elle s'arrête dès que le résultat est prouvé.</p>
-</details>
+<div id="hist"></div>
+<div class="foot"><button id="undo">↶ Annuler le dernier coup</button><button id="reset">Nouvelle partie</button></div>
+</section>
 </main>
 <script type="text/plain" id="eng">// Moteur Puissance 5 : 9 colonnes x 7 lignes, aligner 5 jetons (5 ou plus).
 // Recherche PVS alpha-beta + approfondissement iteratif, table de transposition,
@@ -198,61 +221,78 @@ if (typeof self !== 'undefined' && typeof module === 'undefined') self.onmessage
 </script>
 <script>
 {
-const W=9,H=7,WIN=100000,MT=WIN-1000;
-let cells=new Array(W*H).fill(0),hist=[],first=1,over=null,worker=null,hint=-1;
-const $=id=>document.getElementById(id);
-const board=$('board'),arrows=$('arrows'),verdict=$('verdict');
-board.innerHTML=Array.from({length:W},(_,c)=>`<button class="col" data-c="${c}" aria-label="Colonne ${c+1}">${Array.from({length:H},(_,i)=>`<span class="h" id="h${c}-${H-1-i}"></span>`).join('')}</button>`).join('');
-$('nums').innerHTML=Array.from({length:W},(_,c)=>`<span>${c+1}</span>`).join('');
-arrows.innerHTML=Array.from({length:W},(_,c)=>`<span id="a${c}"></span>`).join('');
-const toMove=()=>hist.length%2===0?first:3-first;
+const W=9,H=7,WIN=100000,MT=WIN-1000,$=id=>document.getElementById(id);
+let me=0,firstMe=null,cells,hist,over,worker=null,best=null,url=null;
+const ai=()=>3-me, cls=p=>p===1?'R':'Y';
+const firstP=()=>firstMe?me:ai();
+const toMove=()=>hist.length%2===0?firstP():3-firstP();
 const height=c=>{let n=0;while(n<H&&cells[c*H+n])n++;return n};
-const name=p=>p===1?'Rouge':'Jaune';
-function winLine(c,r,p){
-  for(const [dc,dr] of [[1,0],[0,1],[1,1],[1,-1]]){
-    let line=[[c,r]];
-    for(const s of [1,-1]){let x=c+dc*s,y=r+dr*s;while(x>=0&&x<W&&y>=0&&y<H&&cells[x*H+y]===p){line.push([x,y]);x+=dc*s;y+=dr*s}}
-    if(line.length>=5)return line;
-  }return null}
-function draw(){
-  for(let c=0;c<W;c++)for(let r=0;r<H;r++){const e=$(`h${c}-${r}`),v=cells[c*H+r];e.className='h'+(v===1?' r':v===2?' y':'')}
-  if(hist.length){const c=hist[hist.length-1];$(`h${c}-${height(c)-1}`).classList.add('last')}
-  if(over&&over.line)over.line.forEach(([c,r])=>$(`h${c}-${r}`).classList.add('w'));
-  for(let c=0;c<W;c++){$('a'+c).textContent=c===hint?'▼':'';if(c===hint&&height(c)<H)$(`h${c}-${height(c)}`).classList.add('hint')}
-  $('tdot').className='dot '+(toMove()===1?'r':'y');
-}
-function setV(cls,big,txt,small){verdict.className=cls;verdict.innerHTML=`<b class="big"></b><p></p><small></small>`;verdict.querySelector('b').textContent=big;verdict.querySelector('p').textContent=txt;verdict.querySelector('small').textContent=small||''}
-function report(x,done){
-  const p=toMove(),col=x.best+1;hint=x.best;
-  if(x.proven&&x.score>MT){const n=Math.ceil((WIN-x.score)/2);setV('ok',`${name(p)} : colonne ${col}`,`Victoire forcée, prouvée : ${name(p)} gagne en ${n} coup${n>1?'s':''} au plus, quoi que fasse l'adversaire.`,`Calcul parfait · profondeur ${x.depth}`)}
-  else if(x.proven&&x.score<-MT){const n=Math.ceil((WIN+x.score)/2);setV('ko',`${name(p)} : colonne ${col}`,`Défaite forcée, prouvée : si l'adversaire joue parfaitement, il gagne en ${n} coup${n>1?'s':''}. Ce coup résiste le plus longtemps.`,`Calcul parfait · profondeur ${x.depth}`)}
-  else if(x.proven){setV('',`${name(p)} : colonne ${col}`,`Match nul prouvé avec un jeu parfait des deux côtés.`,`Calcul parfait · profondeur ${x.depth}`)}
-  else setV('',`${name(p)} : colonne ${col}`,`Aucune victoire forcée trouvée dans les ${x.depth} prochains demi-coups. C'est le meilleur coup estimé, pas une certitude.`,(done?'Analyse terminée':'Analyse en cours, le conseil s\'affine…')+` · profondeur ${x.depth} · ${Math.round(x.nodes/1000).toLocaleString('fr-FR')} k positions`);
-  draw()}
-let url=null;
-function analyse(){
-  if(worker){worker.terminate();worker=null}
-  hint=-1;draw();
-  if(over){setV(over.p?'ok':'',over.p?`${name(over.p)} a gagné !`:'Match nul','Lance une nouvelle partie ou annule le dernier coup.');return}
-  setV('','Calcul…','Recherche du meilleur coup.');
-  try{
-    if(!url)url=URL.createObjectURL(new Blob([$('eng').textContent],{type:'text/javascript'}));
-    worker=new Worker(url);
-    worker.onmessage=e=>{if(e.data.done){if(e.data.res)report(e.data.res,true)}else report(e.data,false)};
-    worker.onerror=()=>setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.');
-    worker.postMessage({cells,toMove:toMove(),ms:45000});
-  }catch(err){setV('ko','Erreur','Le calcul n\'a pas pu démarrer dans ce navigateur.')}
-}
-function move(c){
+function save(){try{localStorage.setItem('p5',JSON.stringify({me,firstMe,hist}))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('p5'));if(s&&s.me){me=s.me;firstMe=s.firstMe;rebuild(s.hist);return true}}catch(e){}return false}
+function rebuild(h){cells=new Array(W*H).fill(0);hist=[];over=null;for(const c of h)apply(c,true)}
+function pick(id,v){for(const b of $(id).children)b.classList.toggle('on',b.dataset.v==v)}
+$('optColor').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;me=+b.dataset.v;pick('optColor',me);ready()});
+$('optFirst').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;firstMe=b.dataset.v==='me';pick('optFirst',b.dataset.v);ready()});
+function ready(){$('go').disabled=!(me&&firstMe!==null)}
+$('go').addEventListener('click',()=>{rebuild([]);start()});
+function start(){$('setup').classList.add('hide');$('game').classList.remove('hide');save();turn()}
+$('board').innerHTML=Array.from({length:W},(_,c)=>`<div class="col" id="c${c}">${Array.from({length:H},(_,i)=>`<span class="h" id="h${c}-${H-1-i}"></span>`).join('')}</div>`).join('');
+$('nums').innerHTML=Array.from({length:W},(_,c)=>`<span>${c+1}</span>`).join('');
+$('pad').innerHTML=Array.from({length:W},(_,c)=>`<button data-c="${c}" aria-label="Colonne ${c+1}">${c+1}</button>`).join('');
+function winLine(c,r,p){for(const [dc,dr] of [[1,0],[0,1],[1,1],[1,-1]]){const L=[[c,r]];for(const s of [1,-1]){let x=c+dc*s,y=r+dr*s;while(x>=0&&x<W&&y>=0&&y<H&&cells[x*H+y]===p){L.push([x,y]);x+=dc*s;y+=dr*s}}if(L.length>=5)return L}return null}
+function apply(c,quiet){
   if(over)return;const r=height(c);if(r>=H)return;const p=toMove();
   cells[c*H+r]=p;hist.push(c);
-  const line=winLine(c,r,p);if(line)over={p,line};else if(hist.length===W*H)over={p:0};
-  analyse()}
-board.addEventListener('click',e=>{const b=e.target.closest('.col');if(b)move(+b.dataset.c)});
-$('undo').addEventListener('click',()=>{if(!hist.length)return;const c=hist.pop();cells[c*H+height(c)-1]=0;over=null;analyse()});
-$('reset').addEventListener('click',()=>{cells.fill(0);hist=[];over=null;analyse()});
-$('first').addEventListener('change',e=>{first=+e.target.value;cells.fill(0);hist=[];over=null;analyse()});
-analyse();
+  const L=winLine(c,r,p);if(L)over={p,L};else if(hist.length===W*H)over={p:0};
+  if(!quiet){save();turn()}}
+function draw(){
+  const sug=(!over&&toMove()===me&&best)?best.best:-1;
+  for(let c=0;c<W;c++){$('c'+c).classList.toggle('sug',c===sug);for(let r=0;r<H;r++){const v=cells[c*H+r];$(`h${c}-${r}`).className='h'+(v?' '+cls(v):'')}}
+  if(hist.length){const c=hist[hist.length-1];$(`h${c}-${height(c)-1}`).classList.add('last')}
+  if(over&&over.L)over.L.forEach(([c,r])=>$(`h${c}-${r}`).classList.add('w'));
+  $('dMe').className='dot '+cls(me);$('dAi').className='dot '+cls(ai());
+  const t=over?0:toMove();$('whoMe').classList.toggle('turn',t===me);$('whoAi').classList.toggle('turn',t===ai());
+  for(const b of $('pad').children){const c=+b.dataset.c;b.disabled=!!over||height(c)>=H;b.classList.toggle('sug',c===sug)}
+  $('pad').className=t?'p'+cls(t):'';
+  $('hist').textContent=hist.length?`Coups joués : ${hist.length} · dernier : colonne ${hist[hist.length-1]+1}`:'Aucun coup joué';
+}
+function stop(){if(worker){worker.terminate();worker=null}}
+function turn(){
+  stop();best=null;const tc=$('turnCard');
+  if(over){tc.className='end';$('tcLbl').textContent='PARTIE TERMINÉE';
+    $('tcTitle').textContent=over.p===me?'Tu as gagné !':over.p?"L'adversaire a gagné":'Match nul';
+    $('tcCol').textContent='';$('tcInfo').textContent='Appuie sur « Nouvelle partie » pour recommencer.';
+    $('played').classList.add('hide');$('padLbl').textContent='';draw();return}
+  if(toMove()===ai()){tc.className='ai';$('tcLbl').textContent="TOUR DE L'ADVERSAIRE";
+    $('tcTitle').textContent="Où l'adversaire a-t-il joué ?";$('tcCol').textContent='';
+    $('tcInfo').textContent="Regarde ton jeu et touche le numéro de sa colonne.";
+    $('played').classList.add('hide');$('padLbl').textContent='';draw();return}
+  tc.className='me';$('tcLbl').textContent='À TOI DE JOUER';$('tcTitle').textContent='Joue la colonne';
+  $('tcCol').textContent='…';$('tcInfo').textContent='Calcul du meilleur coup…';
+  $('played').classList.add('hide');$('padLbl').textContent="Tu as joué une autre colonne ? Touche son numéro :";draw();
+  try{if(!url)url=URL.createObjectURL(new Blob([$('eng').textContent],{type:'text/javascript'}));
+    worker=new Worker(url);
+    worker.onmessage=e=>{const x=e.data.done?e.data.res:e.data;if(x)show(x,!!e.data.done)};
+    worker.onerror=()=>{$('tcInfo').textContent="Le calcul n'a pas pu démarrer dans ce navigateur."};
+    worker.postMessage({cells,toMove:me,ms:45000});
+  }catch(err){$('tcInfo').textContent="Le calcul n'a pas pu démarrer dans ce navigateur."}
+}
+function show(x,done){
+  best=x;const col=x.best+1;$('tcCol').textContent=col;
+  const b=$('played');b.classList.remove('hide');b.textContent=`✓ J'ai joué la colonne ${col}`;
+  let main,sm;
+  if(x.proven&&x.score>MT){const n=Math.ceil((WIN-x.score)/2);main=`Victoire assurée : tu gagnes en ${n} coup${n>1?'s':''} maximum.`;sm="Prouvé, quoi que fasse l'adversaire."}
+  else if(x.proven&&x.score<-MT){main="Position perdue si l'adversaire ne se trompe pas. Ce coup résiste le plus longtemps.";sm='Prouvé.'}
+  else if(x.proven){main='Match nul assuré avec un jeu parfait.';sm='Prouvé.'}
+  else{main='Meilleur coup trouvé.';sm=(done?'Analyse terminée':'Le conseil peut encore changer pendant quelques secondes')+` · ${x.depth} demi-coups calculés`}
+  $('tcInfo').innerHTML='';$('tcInfo').append(main);const s=document.createElement('small');s.textContent=sm;$('tcInfo').append(s);
+  draw()}
+$('played').addEventListener('click',()=>{if(best)apply(best.best)});
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)apply(+b.dataset.c)});
+$('undo').addEventListener('click',()=>{if(!hist.length)return;rebuild(hist.slice(0,-1));save();turn()});
+$('reset').addEventListener('click',()=>{stop();try{localStorage.removeItem('p5')}catch(e){}
+  me=0;firstMe=null;pick('optColor',0);pick('optFirst','');ready();$('game').classList.add('hide');$('setup').classList.remove('hide')});
+if(load())start();
 }
 </script>
 </body>
